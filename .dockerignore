@@ -1,0 +1,11 @@
+# Ignora arquivos desnecessários para o build do Docker
+target/
+.git/
+.gitignore
+README.md
+*.md
+.DS_Store
+*.log
+.idea/
+.vscode/
+*.iml
