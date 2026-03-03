@@ -1,31 +1,22 @@
-# Use a imagem oficial do OpenJDK 11 como base
-FROM openjdk:11-jdk-slim
-
-# Define o diretório de trabalho dentro do container
+# Build stage
+FROM eclipse-temurin:21-jdk-alpine AS builder
 WORKDIR /app
 
-# Copia o arquivo pom.xml primeiro (para aproveitar o cache do Docker)
 COPY pom.xml .
+RUN apk add --no-cache maven && \
+    mvn dependency:go-offline -B
 
-# Instala o Maven
-RUN apt-get update && \
-    apt-get install -y maven && \
-    rm -rf /var/lib/apt/lists/*
-
-# Baixa as dependências do Maven (isso será cacheado se o pom.xml não mudar)
-RUN mvn dependency:go-offline -B
-
-# Copia o código fonte
 COPY src ./src
+RUN mvn clean package -DskipTests -B
 
-# Compila o projeto
-RUN mvn clean compile
+# Run stage
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
 
-# Cria um usuário não-root para segurança
-RUN groupadd -r appuser && useradd -r -g appuser appuser
-RUN chown -R appuser:appuser /app
-RUN mkdir -p /home/appuser/.m2/repository && chown -R appuser:appuser /home/appuser/.m2
+RUN addgroup -S appuser && adduser -S appuser -G appuser
 USER appuser
 
-# Define o comando padrão para executar a aplicação
-CMD ["mvn", "exec:java", "-Dexec.mainClass=app.App"]
+COPY --from=builder /app/target/*.jar app.jar
+
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
